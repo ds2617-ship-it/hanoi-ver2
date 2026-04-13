@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>생물 분류 하노이의 탑</title>
+    <style>
+        :root {
+            --bg-color: #2c3e50; 
+            --box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            --tower-color: #d35400;
+        }
+        body {
+            font-family: 'Malgun Gothic', sans-serif;
+            background-color: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            user-select: none;
+            touch-action: none; 
+        }
+        
+        #game-wrapper {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+            height: 100%;
+        }
+
+        #game-container {
+            position: relative;
+            width: 900px;
+            height: 650px;
+            background: white;
+            border-radius: 20px;
+            box-shadow: var(--box-shadow);
+            display: flex;
+            flex-direction: column;
+            border: 4px solid #d0c8b0;
+            transform-origin: center center;
+            transition: transform 0.2s ease-out; 
+        }
+
+        /* 상단 UI 바 */
+        #top-bar {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            padding: 15px 30px;
+            background: #fffdf9;
+            border-bottom: 3px dashed #d0c8b0;
+            border-radius: 16px 16px 0 0;
+        }
+        .ui-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+        }
+        #top-bar h1 {
+            margin: 0;
+            font-size: 24px;
+            color: #333;
+        }
+        
+        .btn-group { display: flex; gap: 8px; align-items: center; }
+        
+        .btn {
+            padding: 8px 12px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 14px;
+            transition: 0.1s;
+        }
+        .btn:active { transform: translateY(3px); }
+        
+        /* 현재 스테이지 표시 배지 (클릭 불가) */
+        #current-stage-display {
+            font-size: 18px;
+            color: white;
+            font-weight: bold;
+            background: #27ae60;
+            padding: 8px 15px;
+            border-radius: 10px;
+            box-shadow: 0 3px 0 #2ecc71;
+            pointer-events: none; 
+        }
+
+        #score-timer {
+            font-size: 16px;
+            color: #d35400;
+            font-weight: bold;
+            background: #ffecb3;
+            padding: 8px 15px;
+            border-radius: 10px;
+        }
+        
+        .tool-btn { background-color: #9b59b6; color: white; box-shadow: 0 4px 0 #8e44ad; }
+        .tool-btn.active-bgm { background-color: #3498db; box-shadow: 0 4px 0 #2980b9; }
+
+        /* 게임 플레이 영역 */
+        #play-area {
+            position: relative;
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end; 
+            padding-bottom: 50px; 
+            gap: 20px;
+            background: radial-gradient(circle, #ffffff 0%, #f4eee1 100%);
+            border-radius: 0 0 16px 16px;
+        }
+
+        /* 공통 타워 스타일 */
+        .tower {
+            position: relative;
+            width: 260px;
+            height: 450px;
+            display: flex;
+            flex-direction: column-reverse; 
+            align-items: center;
+            border-bottom: 12px solid var(--tower-color);
+            border-radius: 0 0 6px 6px;
+            padding-bottom: 2px;
+        }
+        .tower-label {
+            position: absolute;
+            top: -40px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 20px;
+            color: #666;
+            font-weight: bold;
+            background: rgba(255,255,255,0.8);
+            padding: 5px 15px;
+            border-radius: 20px;
+            white-space: nowrap;
+        }
+        .tower-rod {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 14px;
+            height: 430px;
+            background: var(--tower-color);
+            border-radius: 7px 7px 0 0;
+            z-index: 1;
+        }
+
+        /* 공통 링(원판) 스타일 */
+        .disk {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 25px;
+            cursor: grab;
+            font-weight: bold;
+            color: white;
+            font-size: 20px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+            border: 3px solid rgba(255, 255, 255, 0.4);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2), inset 0 2px 5px rgba(255,255,255,0.4);
+            z-index: 10;
+            margin-bottom: 3px;
+            transition: filter 0.2s;
+            touch-action: none;
+        }
+        
+        .locked {
+            filter: grayscale(80%) opacity(0.8);
+            cursor: not-allowed !important;
+        }
+        
+        .dragging {
+            position: fixed !important;
+            z-index: 9999 !important;
+            cursor: grabbing !important;
+            pointer-events: none;
+            box-shadow: 0 15px 30px rgba(0,0,0,0.5);
+        }
+
+        /* 게임 클리어 화면 */
+        #success-message {
+            display: none;
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 255, 255, 0.95);
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            border-radius: 16px;
+            text-align: center;
+        }
+        #success-message h2 { color: #e74c3c; font-size: 45px; margin-bottom: 10px; }
+        #success-message p { font-size: 24px; font-weight: bold; color: #333; margin-bottom: 20px;}
+        .hierarchy-text { color: #2980b9; font-size: 26px; padding: 15px; background: #ecf0f1; border-radius: 10px; margin-bottom: 30px;}
+        .action-btn {
+            padding: 15px 30px;
+            font-size: 20px;
+            background-color: #3498db;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 4px 0 #2980b9;
+        }
+        .action-btn.next { background-color: #2ecc71; box-shadow: 0 4px 0 #27ae60; }
+    </style>
+</head>
+<body>
+
+    <div id="game-wrapper">
+        <div id="game-container">
+            <div id="top-bar">
+                <div class="ui-row">
+                    <h1>🪆 생물 분류 하노이 (목표: 타워 3)</h1>
+                    <div class="btn-group">
+                        <button class="btn tool-btn" onclick="adjustScale(0.1)">🔍 ➕ 확대</button>
+                        <button class="btn tool-btn" onclick="adjustScale(-0.1)">🔍 ➖ 축소</button>
+                        <button class="btn tool-btn" id="bgm-btn">🎵 BGM 켜기</button>
+                    </div>
+                </div>
+                <div class="ui-row">
+                    <div id="current-stage-display">🚩 현재: 1단계 (3개)</div>
+                    <div id="score-timer">이동: <span id="move-count">0</span>회 / <span id="timer">0</span>초</div>
+                </div>
+            </div>
+            
+            <div id="play-area">
+                <div class="tower" data-id="0" id="tower-1">
+                    <div class="tower-rod"></div><span class="tower-label">Tower 1 (시작)</span>
+                </div>
+                <div class="tower" data-id="1" id="tower-2">
+                    <div class="tower-rod"></div><span class="tower-label">Tower 2</span>
+                </div>
+                <div class="tower" data-id="2" id="tower-3">
+                    <div class="tower-rod"></div><span class="tower-label">Tower 3 (목표)</span>
+                </div>
+            </div>
+
+            <div id="success-message">
+                <h2>미션 클리어! 🎉</h2>
+                <p id="clear-text">타워 3에 생물 분류를 완벽하게 쌓았습니다!</p>
+                <div class="hierarchy-text" id="clear-hierarchy"><strong>종 < 속 < 과</strong></div>
+                <div class="btn-group" style="gap:15px">
+                    <button class="btn action-btn" onclick="initGame(currentStage)">다시 하기</button>
+                    <button class="btn action-btn next" id="next-stage-btn" onclick="nextStage()">다음 스테이지로 ➡️</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    // --- 화면 맞춤 및 줌(Zoom) 시스템 ---
+    let currentScale = 1;
+    const container = document.getElementById('game-container');
+
+    function autoFitScale() {
+        const scaleX = window.innerWidth / 950;
+        const scaleY = window.innerHeight / 700;
+        currentScale = Math.min(scaleX, scaleY, 1.2); 
+        container.style.transform = `scale(${currentScale})`;
+    }
+
+    function adjustScale(amount) {
+        currentScale += amount;
+        if (currentScale < 0.3) currentScale = 0.3;
+        if (currentScale > 1.5) currentScale = 1.5;
+        container.style.transform = `scale(${currentScale})`;
+    }
+
+    window.addEventListener('resize', autoFitScale);
+    autoFitScale();
+
+    // --- 집중력 향상용 앰비언트(Ambient) BGM 시스템 ---
+    let audioCtx;
+    let isPlaying = false;
+    let bgmIntervalId;
+    let nextNoteTime = 0;
+    let currentNote = 0;
+
+    // 통통 튀는 음 대신 몽환적이고 부드러운 화음 전개 (Cmaj7, Fmaj7 기반)
+    const melody = [
+        261.63, 392.00, 493.88, 523.25, // C4, G4, B4, C5
+        349.23, 440.00, 523.25, 659.25, // F4, A4, C5, E5
+        261.63, 392.00, 493.88, 587.33, // C4, G4, B4, D5
+        349.23, 440.00, 523.25, 493.88  // F4, A4, C5, B4
+    ];
+    const noteLength = 1.0; // 한 음이 1초간 길게 울리며 차분한 분위기 연출
+
+    function playSynthNote(freq, time) {
+        if (!audioCtx) return;
+        
+        const osc1 = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+
+        osc1.type = 'sine'; // 아주 맑고 부드러운 사인파
+        osc2.type = 'sine'; 
+        osc1.frequency.value = freq;
+        osc2.frequency.value = freq * 0.5; // 한 옥타브 아래의 묵직하고 차분한 베이스 추가
+
+        osc1.connect(gainNode);
+        osc2.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+
+        // 어택(Attack)을 길게 하여 소리가 서서히 나고, 릴리즈(Release)도 길게 하여 여운을 남김 (수박게임 느낌 제거)
+        gainNode.gain.setValueAtTime(0, time);
+        gainNode.gain.linearRampToValueAtTime(0.08, time + 0.4); // 서서히 커짐
+        gainNode.gain.linearRampToValueAtTime(0, time + noteLength); // 서서히 작아짐
+
+        osc1.start(time);
+        osc2.start(time);
+        osc1.stop(time + noteLength);
+        osc2.stop(time + noteLength);
+    }
+
+    function bgmScheduler() {
+        // 음이 겹치면서 신비로운 분위기를 내도록 간격을 조정
+        while (nextNoteTime < audioCtx.currentTime + 0.1) {
+            playSynthNote(melody[currentNote], nextNoteTime);
+            nextNoteTime += (noteLength * 0.8); // 음이 끝나기 전에 다음 음이 부드럽게 겹치며 등장
+            currentNote = (currentNote + 1) % melody.length;
+        }
+    }
+
+    const bgmBtn = document.getElementById('bgm-btn');
+    bgmBtn.addEventListener('click', () => {
+        if (!isPlaying) {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            isPlaying = true;
+            bgmBtn.innerText = '🔇 BGM 끄기';
+            bgmBtn.classList.add('active-bgm');
+            nextNoteTime = audioCtx.currentTime + 0.1;
+            bgmIntervalId = setInterval(bgmScheduler, 50);
+        } else {
+            isPlaying = false;
+            bgmBtn.innerText = '🎵 BGM 켜기';
+            bgmBtn.classList.remove('active-bgm');
+            clearInterval(bgmIntervalId);
+        }
+    });
+
+    // --- 하노이 게임 로직 ---
+    const DISK_DATA = {
+        1: { name: '종', size: 100, color: '#FF6B6B' },
+        2: { name: '속', size: 130, color: '#FF9E2C' },
+        3: { name: '과', size: 160, color: '#FFD93D' },
+        4: { name: '목', size: 190, color: '#6BCB77' },
+        5: { name: '강', size: 220, color: '#4D96FF' },
+        6: { name: '문', size: 250, color: '#9D4EDD' },
+        7: { name: '계', size: 280, color: '#333333' }
+    };
+
+    const STAGE_CONFIGS = {
+        1: [3, 2, 1],       
+        2: [5, 4, 3, 2, 1], 
+        3: [7, 6, 5, 4, 3, 2, 1] 
+    };
+
+    const STAGE_NAMES = {
+        1: '1단계 (3개)',
+        2: '2단계 (5개)',
+        3: '3단계 (최종 7개)'
+    };
+
+    const towers = [document.getElementById('tower-1'), document.getElementById('tower-2'), document.getElementById('tower-3')];
+    let towerStacks = [[], [], []]; 
+    
+    let currentStage = 1; 
+    let moveCount = 0;
+    let timerCount = 0;
+    let timerInterval;
+    let isGameOver = false;
+    let activeDisk = null;
+
+    function initGame(stage) {
+        currentStage = stage;
+        isGameOver = false;
+        document.getElementById('success-message').style.display = 'none';
+        
+        document.getElementById('current-stage-display').innerText = '🚩 현재: ' + STAGE_NAMES[stage];
+        
+        moveCount = 0; document.getElementById('move-count').innerText = moveCount;
+        timerCount = 0; document.getElementById('timer').innerText = timerCount;
+        clearInterval(timerInterval);
+
+        towers.forEach(t => {
+            t.querySelectorAll('.disk').forEach(disk => disk.remove());
+        });
+        towerStacks = [[], [], []];
+
+        const currentConfig = STAGE_CONFIGS[stage];
+        currentConfig.forEach(level => {
+            towerStacks[0].push(level); 
+
+            const diskInfo = DISK_DATA[level];
+            const disk = document.createElement('div');
+            disk.className = 'disk locked';
+            disk.dataset.level = level; 
+            disk.dataset.tower = 0;     
+            disk.innerText = diskInfo.name;
+            disk.style.width = diskInfo.size + 'px';
+            disk.style.height = '48px'; 
+            disk.style.backgroundColor = diskInfo.color;
+            
+            towers[0].appendChild(disk);
+            bindDragEvents(disk);
+        });
+
+        updateDraggableState();
+        
+        timerInterval = setInterval(() => {
+            timerCount++;
+            document.getElementById('timer').innerText = timerCount;
+        }, 1000);
+    }
+
+    function updateDraggableState() {
+        if (isGameOver) return;
+        towers.forEach((towerDOM, idx) => {
+            towerDOM.querySelectorAll('.disk').forEach(d => d.classList.add('locked'));
+            const stack = towerStacks[idx];
+            if (stack.length > 0) {
+                const topLevel = stack[stack.length - 1];
+                const topDiskDOM = towerDOM.querySelector(`.disk[data-level="${topLevel}"]`);
+                if (topDiskDOM) topDiskDOM.classList.remove('locked');
+            }
+        });
+    }
+
+    function bindDragEvents(disk) {
+        disk.addEventListener('mousedown', handleDragStart);
+        disk.addEventListener('touchstart', handleDragStart, { passive: false });
+    }
+
+    function handleDragStart(e) {
+        if (isGameOver || e.target.classList.contains('locked')) return;
+        if (e.type === 'touchstart') e.preventDefault(); 
+        
+        activeDisk = e.target;
+        activeDisk.classList.add('dragging'); 
+        document.body.appendChild(activeDisk); 
+        
+        const clientX = e.type === 'touchstart' ? e.touches[0].clientX : e.clientX;
+        const clientY = e.type === 'touchstart' ? e.touches[0].clientY : e.clientY;
+        moveDiskAt(clientX, clientY); 
+    }
+
+    function moveDiskAt(clientX, clientY) {
+        activeDisk.style.left = clientX + 'px';
+        activeDisk.style.top = clientY + 'px';
+        activeDisk.style.transform = `translate(-50%, -50%) scale(${currentScale})`;
+    }
+
+    function handleDragMove(e) {
+        if (!activeDisk) return;
+        if (e.type === 'touchmove') e.preventDefault();
+        const clientX = e.type === 'touchmove' ? e.touches[0].clientX : e.clientX;
+        const clientY = e.type === 'touchmove' ? e.touches[0].clientY : e.clientY;
+        moveDiskAt(clientX, clientY);
+    }
+
+    function handleDragEnd(e) {
+        if (!activeDisk) return;
+
+        const clientX = e.type === 'touchend' ? e.changedTouches[0].clientX : e.clientX;
+        const clientY = e.type === 'touchend' ? e.changedTouches[0].clientY : e.clientY;
+
+        let elemBelow = document.elementFromPoint(clientX, clientY);
+        let targetTowerDOM = elemBelow ? elemBelow.closest('.tower') : null;
+        
+        let moveSuccessful = false;
+        const fromTowerId = parseInt(activeDisk.dataset.tower);
+        const diskLevel = parseInt(activeDisk.dataset.level);
+
+        if (targetTowerDOM) {
+            const toTowerId = parseInt(targetTowerDOM.dataset.id);
+            const targetStack = towerStacks[toTowerId];
+
+            if (targetStack.length === 0 || diskLevel < targetStack[targetStack.length - 1]) {
+                towerStacks[fromTowerId].pop();
+                towerStacks[toTowerId].push(diskLevel);
+                
+                activeDisk.dataset.tower = toTowerId;
+                targetTowerDOM.appendChild(activeDisk); 
+                
+                moveCount++;
+                document.getElementById('move-count').innerText = moveCount;
+                moveSuccessful = true;
+            }
+        }
+
+        if (!moveSuccessful) {
+            towers[fromTowerId].appendChild(activeDisk);
+        }
+
+        activeDisk.classList.remove('dragging');
+        activeDisk.style.left = '';
+        activeDisk.style.top = '';
+        activeDisk.style.transform = ''; 
+        
+        activeDisk = null;
+        updateDraggableState();
+        checkWinCondition();
+    }
+
+    document.addEventListener('mousemove', handleDragMove);
+    document.addEventListener('touchmove', handleDragMove, { passive: false });
+    document.addEventListener('mouseup', handleDragEnd);
+    document.addEventListener('touchend', handleDragEnd);
+
+    function checkWinCondition() {
+        const requiredCount = STAGE_CONFIGS[currentStage].length;
+        if (towerStacks[2].length === requiredCount) {
+            isGameOver = true;
+            clearInterval(timerInterval);
+            
+            let hierarchyStr = STAGE_CONFIGS[currentStage]
+                .slice() 
+                .reverse() 
+                .map(lvl => DISK_DATA[lvl].name)
+                .join(' < ');
+            document.getElementById('clear-hierarchy').innerHTML = `<strong>${hierarchyStr}</strong>`;
+            
+            const nextBtn = document.getElementById('next-stage-btn');
+            if (currentStage < 3) {
+                document.getElementById('clear-text').innerText = "타워 3에 생물 분류를 완벽하게 쌓았습니다!";
+                nextBtn.innerText = '다음 스테이지로 ➡️';
+                nextBtn.onclick = nextStage;
+            } else {
+                document.getElementById('clear-text').innerText = "축하합니다! 모든 스테이지를 클리어했습니다!";
+                nextBtn.innerText = '처음부터 (1단계) 🔄';
+                nextBtn.onclick = () => initGame(1);
+            }
+
+            setTimeout(() => { document.getElementById('success-message').style.display = 'flex'; }, 500);
+        }
+    }
+
+    function nextStage() { 
+        if (currentStage < 3) {
+            initGame(currentStage + 1); 
+        }
+    }
+
+    window.onload = function() { initGame(1); };
+
+</script>
+</body>
+</html>
